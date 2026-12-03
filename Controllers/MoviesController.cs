@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MvcMovie.Models;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
 
 public class MoviesController : Controller
 {
@@ -13,9 +15,37 @@ public class MoviesController : Controller
     }
 
     // GET: MOVIES
-    public async Task<IActionResult> Index()    
+    public async Task<IActionResult> Index(string? movieGenre, string? searchString)
     {
-        return View(await _context.Movie.ToListAsync());
+        IQueryable<string> genreQuery = _context.Movie
+            .Where(m => m.Genre != null)
+            .Select(m => m.Genre!)
+            .Distinct()
+            .OrderBy(genre => genre);
+
+        IQueryable<Movie> movies = _context.Movie;
+
+        if (!string.IsNullOrWhiteSpace(searchString))
+        {
+            movies = movies.Where(m =>
+                m.Title != null &&
+                m.Title.Contains(searchString));
+        }
+
+        if (!string.IsNullOrWhiteSpace(movieGenre))
+        {
+            movies = movies.Where(m => m.Genre == movieGenre);
+        }
+
+        var viewModel = new MovieGenreViewModel
+        {
+            Genres = new SelectList(await genreQuery.ToListAsync()),
+            Movies = await movies.ToListAsync(),
+            MovieGenre = movieGenre,
+            SearchString = searchString
+        };
+
+        return View(viewModel);
     }
 
     // GET: MOVIES/Details/5
@@ -47,7 +77,7 @@ public class MoviesController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,Title,ReleaseDate,Genre,Price")] Movie movie)
+    public async Task<IActionResult> Create([Bind("Id,Title,ReleaseDate,Genre,Price,Rating")] Movie movie)
     {
         if (ModelState.IsValid)
         {
@@ -79,7 +109,7 @@ public class MoviesController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,Title,ReleaseDate,Genre,Price")] Movie movie)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,Title,ReleaseDate,Genre,Price,Rating")] Movie movie)
     {
         if (id != movie.Id)
         {
